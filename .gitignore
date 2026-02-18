@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# Local test workspaces
+demo_ws*/
+
+# Typical BioClaw workspace runtime artifacts
+.bioclaw/
+memory/
+MEMORY.md
+projects/
+reports/
+logs/
+data/
+results/
+refs/
+
+# Local temp outputs
+*.log
+*.tmp

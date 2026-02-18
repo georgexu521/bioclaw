@@ -1,0 +1,7 @@
+CONFIG_DIR = ".bioclaw"
+CONFIG_FILE = "config.json"
+AUDIT_FILE = "audit/audit.jsonl"
+RUNS_DIR = "runs"
+DAILY_DIR = "memory/daily"
+PROJECTS_DIR = "memory/projects"
+LONG_TERM_FILE = "MEMORY.md"
