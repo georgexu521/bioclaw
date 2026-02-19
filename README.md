@@ -128,3 +128,23 @@ workspace/
     runs/
       YYYYMMDD-HHMMSS.json
 ```
+
+## Development
+
+Install in editable mode (with test dependencies):
+
+```bash
+python3 -m pip install -e .[dev]
+```
+
+Run tests:
+
+```bash
+pytest -q
+```
+
+You can also use the console entrypoint after install:
+
+```bash
+bioclaw --help
+```
