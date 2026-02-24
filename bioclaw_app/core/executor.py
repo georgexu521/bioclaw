@@ -71,12 +71,19 @@ def run_command_capture(
     extra: dict[str, Any] | None = None,
     cancel_requested: Callable[[], bool] | None = None,
     on_process_started: Callable[[int], None] | None = None,
+    on_stdout_chunk: Callable[[str], None] | None = None,
+    on_stderr_chunk: Callable[[str], None] | None = None,
+    env_overrides: dict[str, str] | None = None,
+    skip_audit: bool = False,
+    skip_daily_memory: bool = False,
 ) -> dict[str, Any]:
     start = time.time()
     memory_hits = search_memory(workspace_root, query=command, project=project, limit=memory_limit)
     env = os.environ.copy()
     env["BIOCLAW_WORKSPACE_ROOT"] = str(workspace_root)
     env["BIOCLAW_MEMORY_CONTEXT"] = json.dumps(memory_hits, ensure_ascii=True)
+    if env_overrides:
+        env.update(env_overrides)
     stdout = ""
     stderr = ""
     if memory_hits:
@@ -95,18 +102,26 @@ def run_command_capture(
     out_chunks: list[str] = []
     err_chunks: list[str] = []
 
-    def _drain_stream(stream: TextIOWrapper, target: list[str]) -> None:
+    def _drain_stream(
+        stream: TextIOWrapper,
+        target: list[str],
+        chunk_cb: Callable[[str], None] | None,
+    ) -> None:
         try:
             while True:
                 chunk = stream.readline()
                 if chunk == "":
                     break
                 target.append(chunk)
+                if chunk_cb is not None:
+                    chunk_cb(chunk)
         finally:
             stream.close()
     try:
+        # Use a non-login shell to avoid inheriting user shell init side effects
+        # (e.g. conda function aliases from ~/.zshrc or ~/.bash_profile).
         proc = subprocess.Popen(
-            ["bash", "-lc", command],
+            ["bash", "-c", command],
             cwd=str(workspace_root),
             env=env,
             preexec_fn=_preexec,
@@ -116,8 +131,16 @@ def run_command_capture(
         )
         if proc.stdout is None or proc.stderr is None:
             raise RuntimeError("Failed to capture process output streams.")
-        out_thread = threading.Thread(target=_drain_stream, args=(proc.stdout, out_chunks), daemon=True)
-        err_thread = threading.Thread(target=_drain_stream, args=(proc.stderr, err_chunks), daemon=True)
+        out_thread = threading.Thread(
+            target=_drain_stream,
+            args=(proc.stdout, out_chunks, on_stdout_chunk),
+            daemon=True,
+        )
+        err_thread = threading.Thread(
+            target=_drain_stream,
+            args=(proc.stderr, err_chunks, on_stderr_chunk),
+            daemon=True,
+        )
         out_thread.start()
         err_thread.start()
         if on_process_started:
@@ -189,12 +212,14 @@ def run_command_capture(
     }
     if extra:
         record.update(extra)
-    append_audit(workspace_root, record)
-    append_daily_memory(
-        workspace_root,
-        f"{action} | {status}",
-        f"Command: `{command}`\nExit code: {exit_code}\nDuration: {duration}s",
-    )
+    if not skip_audit:
+        append_audit(workspace_root, record)
+    if not skip_daily_memory:
+        append_daily_memory(
+            workspace_root,
+            f"{action} | {status}",
+            f"Command: `{command}`\nExit code: {exit_code}\nDuration: {duration}s",
+        )
     return {
         "exit_code": exit_code,
         "status": status,

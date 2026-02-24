@@ -1,0 +1,106 @@
+# BioClaw 安装指南（学生版）
+
+本文目标：让你第一次安装后，终端直接输入 `bioclaw` 就能使用。
+
+## 1. 安装前检查
+
+在终端确认 Python 版本：
+
+```bash
+python3 --version
+```
+
+建议 `3.10+`。
+
+## 2. 一键安装（推荐）
+
+进入项目目录后执行：
+
+```bash
+cd <你的项目目录>/bioclaw
+./install.sh
+```
+
+安装脚本会：
+
+1. 优先尝试 `pipx` 安装（推荐）
+2. 若失败，自动回退到独立运行时安装
+3. 自动处理 `~/.local/bin` 的 PATH 配置
+
+## 3. 立即生效
+
+如果是 `zsh`（macOS 默认）：
+
+```bash
+source ~/.zshrc
+```
+
+然后验证：
+
+```bash
+which bioclaw
+bioclaw
+```
+
+## 4. 首次启动配置
+
+进入配置中心：
+
+```bash
+bioclaw config
+```
+
+建议至少完成：
+
+1. 设置默认 workspace
+2. 设置模型
+3. 设置 API base
+4. 设置 API key
+
+## 5. Docker 相关（可选）
+
+如果你要启用 Docker 沙箱，可在 `bioclaw config` 中：
+
+- 选 `1) Setup wizard` 按提示检测/安装 Docker
+- 或选 `7) Docker mode switch` 切换 `hybrid/docker/host`
+
+推荐学生使用：
+
+- `hybrid`（Docker可用时用Docker，不可用自动回退host）
+
+## 6. 常见问题
+
+### Q1：安装后 `bioclaw: command not found`
+
+先执行：
+
+```bash
+source ~/.zshrc
+which bioclaw
+```
+
+若仍失败，临时可用：
+
+```bash
+~/.local/bin/bioclaw
+```
+
+### Q2：启动提示 Missing config: `<workspace>/.bioclaw/config.json`
+
+说明 workspace 还没初始化：
+
+```bash
+bioclaw init --workspace /path/to/your/workspace
+```
+
+再运行：
+
+```bash
+bioclaw config
+bioclaw
+```
+
+### Q3：Docker 安装提示需要密码
+
+那是系统管理员权限提示。输入你电脑登录密码即可。  
+若不想现在装 Docker，可选择 host 策略继续使用。

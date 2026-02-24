@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import CONFIG_DIR, CONFIG_FILE
+from .user_config import load_user_config
 
 
 def ensure_dir(path: Path) -> None:
@@ -60,10 +61,22 @@ def workspace_from_value(workspace_value: str | None) -> Path:
     if workspace_value:
         root = Path(workspace_value).resolve()
     else:
-        found = find_workspace_root(Path.cwd())
-        if not found:
-            raise RuntimeError("Could not find workspace root. Run `bioclaw init` first.")
-        root = found
+        env_ws = os.getenv("BIOCLAW_WORKSPACE")
+        if env_ws:
+            root = Path(env_ws).expanduser().resolve()
+        else:
+            user_cfg = load_user_config()
+            default_ws = user_cfg.get("default_workspace")
+            if isinstance(default_ws, str) and default_ws.strip():
+                root = Path(default_ws).expanduser().resolve()
+            else:
+                found = find_workspace_root(Path.cwd())
+                if not found:
+                    raise RuntimeError(
+                        "Could not find workspace root. Run `bioclaw init` first, "
+                        "or set `BIOCLAW_WORKSPACE`, or use `bioclaw config workspace set <path>`."
+                    )
+                root = found
     cfg = load_config(root)
     cfg_root = Path(cfg["workspace_root"]).resolve()
     if cfg_root != root:

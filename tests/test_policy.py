@@ -25,3 +25,12 @@ def test_validate_exec_command_can_be_disabled() -> None:
 
     validate_exec_command("rm -rf /tmp/foo", config)
 
+
+def test_validate_exec_command_rejects_recursive_permission_change() -> None:
+    config = {
+        "execution_policy": {
+            "enforce_safe_exec": True,
+        }
+    }
+    with pytest.raises(RuntimeError, match="Command rejected by execution policy"):
+        validate_exec_command("chmod -R 777 /tmp/foo", config)

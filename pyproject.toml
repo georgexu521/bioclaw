@@ -9,11 +9,15 @@ description = "Bioinformatics workspace-constrained agent CLI"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{name = "bioclaw contributors"}]
-dependencies = []
+dependencies = [
+  "prompt_toolkit>=3.0",
+]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",
+  "mypy>=1.10",
+  "ruff>=0.6",
 ]
 
 [project.scripts]
@@ -22,3 +26,30 @@ bioclaw = "bioclaw_app.cli.main:main"
 [tool.setuptools.packages.find]
 include = ["bioclaw_app*"]
 
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+python_version = "3.10"
+files = [
+  "bioclaw_app/cli/main.py",
+  "bioclaw_app/cli/daemon.py",
+  "bioclaw_app/cli/doctor.py",
+  "bioclaw_app/cli/chat_policy.py",
+  "bioclaw_app/cli/pipeline.py",
+  "bioclaw_app/cli/wizard.py",
+  "bioclaw_app/cli/memory_cli.py",
+  "bioclaw_app/cli/chat.py",
+  "bioclaw_app/cli/config_parser.py",
+  "bioclaw_app/cli/config.py",
+  "bioclaw_app/cli/init_exec.py",
+]
+ignore_missing_imports = true
+check_untyped_defs = false
+follow_imports = "skip"
+warn_unused_ignores = true
+warn_redundant_casts = true

@@ -4,6 +4,8 @@ from typing import Any
 
 DEFAULT_DENIED_PATTERNS = [
     r"(^|\s)rm\s+-rf(\s|$)",
+    r"(^|\s)chmod\s+-R(\s|$)",
+    r"(^|\s)chown\s+-R(\s|$)",
     r"(^|\s)mkfs(\s|$)",
     r"(^|\s)dd\s+if=",
     r"(^|\s)sudo(\s|$)",

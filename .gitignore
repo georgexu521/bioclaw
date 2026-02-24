@@ -1,6 +1,7 @@
 # Python cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # macOS
 .DS_Store
@@ -22,3 +23,30 @@ refs/
 # Local temp outputs
 *.log
 *.tmp
+
+# Local build/package artifacts
+build/
+dist/
+*.egg-info/
+
+# Local virtual envs
+venv/
+.venv/
+bioclaw/
+
+# Workspace profile files accidentally created at repo root
+/SOUL.md
+/IDENTITY.md
+/USER.md
+
+# AI runtime scratch areas (keep workspace tidy)
+.cache/
+.tmp/
+.logs/
+.artifacts/
+scripts/tmp/
+workspace/.tmp/
+workspace/.cache/
+workspace/.logs/
+workspace/.artifacts/
+*.bak

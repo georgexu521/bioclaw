@@ -1,109 +1,71 @@
-# BioClaw 中文管理员手册（实验室部署与运维）
+# BioClaw 管理员 SOP（部署与运维）
 
-这份文档面向：实验室管理员、老师、平台运维同学。目标是让 `bioclaw` 在共享服务器上做到：
+本文是执行手册，面向实验室管理员和运维同学。
 
-1. 安全可控
-2. 稳定可用
-3. 结果可追溯
+## 1. 目录与权限基线
 
----
-
-## 一、部署原则
-
-1. 最小权限运行（不要 root）
-2. 项目隔离（每个项目独立工作区）
-3. 可审计（日志和元数据可追溯）
-4. 可恢复（备份可用）
-
----
-
-## 二、推荐部署拓扑
-
-## 1）账户与目录
-
-建议按课题组或项目分配运行用户：
-
-- 运行用户：`bioclaw_groupA`
-- 工作区根：`/data/bioclaw/groupA/...`
-
-示例结构：
+推荐每个项目单独工作区，例如：
 
 ```text
-/data/bioclaw/
-  groupA/
-    project1/
-    project2/
-  groupB/
-    project3/
+/data/bioclaw/groupA/project1
 ```
 
-建议：
+要求：
 
-- 组内成员只操作自己的工作区
-- 工作区外不给写权限
+1. 使用非 root 账号运行 `bioclaw`
+2. 工作区外不授予写权限
+3. 工作区目录可读写，便于审计和恢复
 
-## 2）初始化模板
+## 2. 新项目初始化（标准流程）
 
 ```bash
-python3 bioclaw.py init --workspace /data/bioclaw/groupA/project1
-python3 bioclaw.py wizard setup-project --workspace /data/bioclaw/groupA/project1 --project p1 --no-prompt
-python3 bioclaw.py doctor --workspace /data/bioclaw/groupA/project1 --strict
+bioclaw init --workspace /data/bioclaw/groupA/project1
+bioclaw wizard setup-project --workspace /data/bioclaw/groupA/project1 --project p1 --no-prompt
+bioclaw doctor --workspace /data/bioclaw/groupA/project1 --strict
 ```
 
----
+通过标准：`doctor --strict` 无 FAIL。
 
-## 三、daemon 运维建议
+## 3. daemon 运维命令
 
-## 1）启动/停止
+启动与停止：
 
 ```bash
-python3 bioclaw.py daemon start --workspace /data/bioclaw/groupA/project1
-python3 bioclaw.py daemon stop --workspace /data/bioclaw/groupA/project1
+bioclaw daemon start --workspace /data/bioclaw/groupA/project1
+bioclaw daemon stop --workspace /data/bioclaw/groupA/project1
 ```
 
-## 2）队列巡检
+队列巡检：
 
 ```bash
-python3 bioclaw.py daemon jobs --workspace /data/bioclaw/groupA/project1 --watch
-python3 bioclaw.py daemon jobs --workspace /data/bioclaw/groupA/project1 --status failed --sort-by created_at --order desc
+bioclaw daemon jobs --workspace /data/bioclaw/groupA/project1 --watch
+bioclaw daemon jobs --workspace /data/bioclaw/groupA/project1 --status failed --sort-by created_at --order desc
 ```
 
-## 3）任务控制
+任务控制：
 
 ```bash
-python3 bioclaw.py daemon cancel --workspace /data/bioclaw/groupA/project1 <job_id>
-python3 bioclaw.py daemon retry --workspace /data/bioclaw/groupA/project1 <job_id>
+bioclaw daemon cancel --workspace /data/bioclaw/groupA/project1 <job_id>
+bioclaw daemon retry --workspace /data/bioclaw/groupA/project1 <job_id>
 ```
 
-## 4）优先级与并发
+## 4. 安全与审计最小集
 
-- `--priority` 数值越小越优先
-- `max_concurrency` 取决于 CPU/IO 和工具特性
-- `max_concurrency=0` 可用于“只排队不执行”的维护窗口
+重点路径：
 
----
+1. 审计日志：`<workspace>/.bioclaw/audit/audit.jsonl`
+2. 运行元数据：`<workspace>/.bioclaw/runs/*.json`
+3. 队列状态：`<workspace>/.bioclaw/daemon/jobs.json`
 
-## 四、安全要点（管理员必须关注）
+月度最小检查：
 
-当前版本已有：
+1. 失败任务是否异常升高
+2. 是否出现大量被拒绝高风险命令
+3. 队列是否长期堆积
 
-1. daemon token 鉴权
-2. endpoint 文件权限收紧（600）
-3. 危险命令模式拦截（deny pattern）
-4. 审计日志 hash 链
+## 5. 备份与恢复 SOP
 
-管理员还应补充：
-
-1. OS 层隔离（容器/namespace/chroot）
-2. 网络收敛（仅管理平面可访问）
-3. 账号最小化授权
-4. 定期审计 `execution_policy`
-
----
-
-## 五、备份与恢复
-
-最少备份：
+最小备份集：
 
 ```text
 <workspace>/.bioclaw/
@@ -114,75 +76,45 @@ python3 bioclaw.py daemon retry --workspace /data/bioclaw/groupA/project1 <job_i
 
 建议策略：
 
-1. 每日增量 + 每周全量
-2. 每月做恢复演练
-3. 关键项目加异地备份
+1. 每日增量
+2. 每周全量
+3. 每月至少一次恢复演练
 
-恢复后先做：
+恢复后必跑：
 
 ```bash
-python3 bioclaw.py doctor --workspace <workspace> --strict
-python3 bioclaw.py daemon jobs --workspace <workspace> --status queued
+bioclaw doctor --workspace <workspace> --strict
+bioclaw daemon jobs --workspace <workspace> --status queued
 ```
 
----
+## 6. 故障处理 SOP
 
-## 六、审计与合规
+场景 A：任务一直排队
 
-关键审计文件：
+1. 检查 daemon 是否在运行
+2. 检查是否误设 `max_concurrency=0`
+3. 执行 `bioclaw doctor --workspace <workspace> --strict`
 
-- `audit`: `<workspace>/.bioclaw/audit/audit.jsonl`
-- `run metadata`: `<workspace>/.bioclaw/runs/*.json`
-- `daemon state`: `<workspace>/.bioclaw/daemon/jobs.json`
+场景 B：大量 `exit=127`
 
-月度建议检查：
+1. 先判定为工具缺失
+2. 执行 `bioclaw wizard install-tools --workspace <workspace>`
+3. 再跑 `bioclaw doctor --workspace <workspace> --strict`
 
-1. 失败任务占比是否异常
-2. 是否存在重复危险命令模式
-3. 是否长期堆积 queued 任务
-4. 是否出现非预期资源占用
-
----
-
-## 七、常见故障 SOP
-
-## 场景 A：任务一直排队
-
-1. 检查 daemon 是否启动
-2. 检查 `max_concurrency` 是否为 0
-3. 检查工具是否缺失（`doctor --strict`）
-
-## 场景 B：大量 `exit=127`
-
-1. 大概率工具缺失
-2. 执行 `wizard install-tools`
-3. 再执行 `doctor --strict` 复检
-
-## 场景 C：daemon 异常退出
+场景 C：daemon 异常退出
 
 1. 重启 daemon
-2. 检查 queued/running 任务是否自动恢复
-3. 导出 `wizard report` 给项目负责人
-
----
-
-## 八、管理员日常巡检命令
+2. 复核 queued/running 是否恢复
+3. 导出报告给项目负责人
 
 ```bash
-python3 bioclaw.py doctor --workspace /data/bioclaw/groupA/project1 --strict
-python3 bioclaw.py daemon jobs --workspace /data/bioclaw/groupA/project1 --status failed --sort-by created_at --order desc --limit 50
-python3 bioclaw.py wizard report --workspace /data/bioclaw/groupA/project1 --output reports/admin-daily.md
+bioclaw wizard report --workspace <workspace> --output reports/admin-daily.md
 ```
 
----
+## 7. 值班巡检命令（可直接复制）
 
-## 九、上线检查清单（建议）
-
-1. 非 root 运行
-2. 工作区权限边界明确
-3. `doctor --strict` 通过
-4. 备份策略已启用
-5. 恢复演练已做
-6. 审计日志可导出
-7. 团队已分发学生版文档
-
+```bash
+bioclaw doctor --workspace /data/bioclaw/groupA/project1 --strict
+bioclaw daemon jobs --workspace /data/bioclaw/groupA/project1 --status failed --sort-by created_at --order desc --limit 50
+bioclaw wizard report --workspace /data/bioclaw/groupA/project1 --output reports/admin-daily.md
+```

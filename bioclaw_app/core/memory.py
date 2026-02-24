@@ -29,6 +29,26 @@ def project_memory_file(workspace_root: Path, project: str) -> Path:
     return workspace_root / PROJECTS_DIR / f"{project}.md"
 
 
+def project_index_file(workspace_root: Path) -> Path:
+    return workspace_root / PROJECTS_DIR / "INDEX.md"
+
+
+def register_project_memory(workspace_root: Path, project: str) -> None:
+    project = project.strip()
+    if not project:
+        return
+    idx = project_index_file(workspace_root)
+    ensure_dir(idx.parent)
+    rel = f"memory/projects/{project}.md"
+    line = f"- `{project}` -> `{rel}`"
+    if not idx.exists():
+        idx.write_text("# Project Memory Index\n\n", encoding="utf-8")
+    text = idx.read_text(encoding="utf-8")
+    if line not in text:
+        with idx.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+
 def read_text_if_exists(path: Path) -> str:
     if not path.exists():
         return ""
@@ -44,21 +64,48 @@ def score_memory(text: str, query_tokens: set[str]) -> int:
     return sum(1 for tok in query_tokens if tok in hay)
 
 
-def collect_memory_sources(workspace_root: Path, project: str | None) -> list[tuple[str, Path]]:
+def recent_daily_sources(workspace_root: Path, days: int = 2) -> list[tuple[str, Path]]:
+    total = max(0, int(days))
+    out: list[tuple[str, Path]] = []
+    for offset in range(total):
+        day = (dt.date.today() - dt.timedelta(days=offset)).isoformat()
+        scope = "daily_today" if offset == 0 else f"daily_{offset}d_ago"
+        out.append((scope, daily_memory_file(workspace_root, day)))
+    return out
+
+
+def collect_memory_sources(
+    workspace_root: Path,
+    project: str | None,
+    daily_days: int = 2,
+    include_project_index: bool = True,
+) -> list[tuple[str, Path]]:
     sources: list[tuple[str, Path]] = []
     sources.append(("longterm", long_term_file(workspace_root)))
-    sources.append(("daily_today", daily_memory_file(workspace_root)))
-    yday = dt.date.today() - dt.timedelta(days=1)
-    sources.append(("daily_yesterday", daily_memory_file(workspace_root, yday.isoformat())))
+    sources.extend(recent_daily_sources(workspace_root, days=daily_days))
     if project:
         sources.append(("project", project_memory_file(workspace_root, project)))
+    if include_project_index:
+        sources.append(("project_index", project_index_file(workspace_root)))
     return sources
 
 
-def search_memory(workspace_root: Path, query: str, project: str | None, limit: int) -> list[dict[str, Any]]:
+def search_memory(
+    workspace_root: Path,
+    query: str,
+    project: str | None,
+    limit: int,
+    daily_days: int = 2,
+    include_project_index: bool = True,
+) -> list[dict[str, Any]]:
     tokens = tokenize_query(query)
     rows: list[dict[str, Any]] = []
-    for scope, path in collect_memory_sources(workspace_root, project):
+    for scope, path in collect_memory_sources(
+        workspace_root,
+        project,
+        daily_days=daily_days,
+        include_project_index=include_project_index,
+    ):
         text = read_text_if_exists(path)
         if not text:
             continue
