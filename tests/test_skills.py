@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from bioclaw_app.core.memory import project_memory_file
 from bioclaw_app.core.skills import list_skills, promote_project_memory_to_skill
 from bioclaw_app.core.workspace import ensure_dir
@@ -31,3 +33,8 @@ def test_list_skills_returns_generated_skill(workspace_root: Path) -> None:
     promote_project_memory_to_skill(workspace_root, project="scrna")
     rows = list_skills(workspace_root)
     assert any(row["name"] == "scrna" for row in rows)
+
+
+def test_promote_empty_project_memory_shows_repair_hint(workspace_root: Path) -> None:
+    with pytest.raises(RuntimeError, match="Next step:"):
+        promote_project_memory_to_skill(workspace_root, project="empty-project")

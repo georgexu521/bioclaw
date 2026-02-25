@@ -1,9 +1,10 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from .constants import AUDIT_FILE, CONFIG_DIR, RUNS_DIR
-from .time_utils import now_iso
+from .time_utils import now_iso, today_date
 from .workspace import ensure_dir
 
 
@@ -142,3 +143,80 @@ def build_pipeline_report(
 def write_pipeline_report(content: str, output_path: Path) -> None:
     ensure_dir(output_path.parent)
     output_path.write_text(content, encoding="utf-8")
+
+
+def daily_report_path(workspace_root: Path, day: str | None = None) -> Path:
+    report_day = day or today_date()
+    return workspace_root / "reports" / f"今日工作报告_{report_day}.md"
+
+
+def cleanup_legacy_daily_report_aliases(workspace_root: Path, day: str | None = None) -> None:
+    report_day = (day or today_date()).replace("-", "")
+    reports_dir = workspace_root / "reports"
+    for legacy in (reports_dir / "latest.md", reports_dir / f"{report_day}.md"):
+        try:
+            if legacy.exists():
+                legacy.unlink()
+        except OSError:
+            continue
+
+
+def _one_line(text: str, max_chars: int) -> str:
+    compact = re.sub(r"\s+", " ", (text or "").strip())
+    if len(compact) <= max_chars:
+        return compact
+    return compact[: max(20, max_chars - 3)] + "..."
+
+
+def append_chat_turn_report(
+    workspace_root: Path,
+    user_text: str,
+    assistant_text: str,
+    project: str | None,
+    tool_called: bool,
+    tool_error: bool,
+    max_user_chars: int = 220,
+    max_assistant_chars: int = 420,
+) -> Path:
+    path = daily_report_path(workspace_root)
+    ensure_dir(path.parent)
+
+    if not path.exists():
+        path.write_text(
+            "\n".join(
+                [
+                    "# 今日工作报告",
+                    "",
+                    f"- Date: {today_date()}",
+                    f"- Workspace: {workspace_root}",
+                    "",
+                    "## Chat Timeline",
+                    "",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+    project_label = project if (project and project.strip()) else "none"
+    user_line = _one_line(user_text, max_user_chars)
+    assistant_line = _one_line(assistant_text, max_assistant_chars)
+    if not assistant_line:
+        assistant_line = "(no assistant output)"
+
+    block = "\n".join(
+        [
+            f"### {now_iso()}",
+            f"- project: {project_label}",
+            f"- tool_called: {'yes' if tool_called else 'no'}",
+            f"- tool_error: {'yes' if tool_error else 'no'}",
+            f"- user: {user_line}",
+            f"- assistant: {assistant_line}",
+            "",
+        ]
+    )
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(block)
+
+    cleanup_legacy_daily_report_aliases(workspace_root)
+    return path

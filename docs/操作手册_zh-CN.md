@@ -56,7 +56,8 @@ bioclaw doctor --repair
 
 `reports/今日工作报告_YYYY-MM-DD.md`
 
-同一天重复生成会覆盖更新。
+聊天模式下，AI 每轮会自动把本轮摘要追加到这个文件（不再询问“是否生成报告”）。
+如果你执行 `bioclaw wizard report`，会按运行元数据重建该报告内容。
 
 如果你希望生成后立刻打开报告（桌面环境）：
 

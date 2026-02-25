@@ -30,6 +30,7 @@ from .constants import CHAT_POLICY_FILE, CONFIG_DIR, IDENTITY_FILE, SOUL_FILE, U
 from .executor import run_command_capture
 from .heartbeat import run_heartbeat_if_due
 from .report import build_pipeline_report, write_pipeline_report
+from .report import append_chat_turn_report, cleanup_legacy_daily_report_aliases, daily_report_path
 from .memory import (
     append_daily_memory,
     collect_memory_sources,
@@ -50,7 +51,7 @@ from .shell_guard import (
     command_head,
     validate_command_workspace,
 )
-from .time_utils import now_iso, today_date
+from .time_utils import now_iso
 from .workspace import ensure_dir, load_config, resolve_inside, resolve_output_inside, workspace_from_value
 from .user_config import load_user_config
 
@@ -777,6 +778,27 @@ def _build_input_reader() -> Callable[[str], str]:
     return _reader
 
 
+def _maybe_prompt_session_project(
+    project: str | None,
+    interactive: bool,
+    input_reader: Callable[[str], str],
+) -> str | None:
+    if project and project.strip():
+        return project.strip()
+    if not interactive:
+        return None
+    _print_assistant(
+        "可选：设置本次会话 project 名称（用于自动沉淀 `memory/projects/<project>.md` 与报告标记）。"
+    )
+    raw = input_reader("Project name (Enter=skip): ").strip()
+    if not raw:
+        _print_assistant("本会话不绑定 project（仅写 daily/longterm memory）。")
+        return None
+    chosen = raw.strip()
+    _print_assistant(f"本会话 project: {chosen}")
+    return chosen
+
+
 def _format_sandbox_unavailable_error(exc: SandboxUnavailableError) -> str:
     diagnostics = getattr(exc, "diagnostics", {}) or {}
     version = diagnostics.get("docker_version", {})
@@ -1235,6 +1257,12 @@ def _execute_tool(
                 raise CommandRiskError(f"Command `{head}` is not allowed by sandbox whitelist: {allowed}")
         if _is_conda_create_command(command) and require_env_create_approval:
             if not bool(session_state.get("env_create_approved_this_turn", False)):
+                if not interactive:
+                    raise CommandRiskError(
+                        "新建环境命令需要人工确认；当前是非交互会话。"
+                        "请改为交互式 `bioclaw chat` 后重试，"
+                        "或在 workspace chat policy 中将 `require_env_create_approval` 设为 false。"
+                    )
                 approved = _prompt_env_create_approval(command, interactive=interactive, input_reader=input_reader)
                 if not approved:
                     raise CommandRiskError("新建环境已拦截：你未确认。")
@@ -1247,12 +1275,23 @@ def _execute_tool(
                     f"建议使用默认环境：`-n {default_conda_env}`。"
                 )
             if not bool(session_state.get("install_approved_this_turn", False)):
+                if not interactive:
+                    raise CommandRiskError(
+                        "Install command blocked until user confirms (non-interactive session). "
+                        "Next step: run `bioclaw chat` interactively and approve the install, "
+                        "or adjust chat policy approval settings."
+                    )
                 approved = _prompt_install_approval(command, interactive=interactive, input_reader=input_reader)
                 if not approved:
                     raise CommandRiskError("Install command blocked until user confirms.")
                 session_state["install_approved_this_turn"] = True
         if head in set(allowed_write_commands) and require_write_approval:
             if not bool(session_state.get("write_approved", False)):
+                if not interactive:
+                    raise CommandRiskError(
+                        "Write-tier command blocked by session approval gate (non-interactive session). "
+                        "Next step: run `bioclaw chat` interactively to approve writes for the session."
+                    )
                 approved = _prompt_write_approval(command, interactive=interactive, input_reader=input_reader)
                 if not approved:
                     raise CommandRiskError("Write-tier command blocked by session approval gate.")
@@ -1261,6 +1300,11 @@ def _execute_tool(
         risks = assess_command_risk(command)
         preview = build_risk_preview(command, workspace_root, max_items=20) if risks else {}
         if confirm_high_risk and risks:
+            if not interactive:
+                raise CommandRiskError(
+                    "High-risk command blocked by approval gate (non-interactive session). "
+                    "Next step: run in interactive mode and confirm the command."
+                )
             approved = _prompt_high_risk_approval(
                 command,
                 risks,
@@ -1525,16 +1569,9 @@ def _execute_tool(
         rp = str(args.get("project", "")).strip() or project
         limit = int(args.get("limit", 50) or 50)
         content = build_pipeline_report(workspace_root, project=rp, limit=max(1, min(limit, 200)))
-        reports_dir = workspace_root / "reports"
-        main_path = reports_dir / f"今日工作报告_{today_date()}.md"
+        main_path = daily_report_path(workspace_root)
         write_pipeline_report(content, main_path)
-        # Remove legacy report names to keep one-report experience for students.
-        for legacy in (reports_dir / "latest.md", reports_dir / f"{today_date().replace('-', '')}.md"):
-            try:
-                if legacy.exists():
-                    legacy.unlink()
-            except OSError:
-                pass
+        cleanup_legacy_daily_report_aliases(workspace_root)
         return {
             "project": rp,
             "report_path": str(main_path),
@@ -1738,12 +1775,20 @@ def run_chat(args: argparse.Namespace) -> int:
 
     _maybe_run_heartbeat(force=False)
 
+    interactive_session = args.message is None and sys.stdin.isatty()
+    input_reader = _build_input_reader()
+    session_project = _maybe_prompt_session_project(
+        project=args.project,
+        interactive=interactive_session,
+        input_reader=input_reader,
+    )
+
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": _build_system_prompt(
                 root,
-                args.project,
+                session_project,
                 sandbox_enabled=chat_cfg["sandbox_enabled"],
                 sandbox_mode=chat_cfg["sandbox_mode"],
                 default_conda_env=chat_cfg["default_conda_env"],
@@ -1759,7 +1804,7 @@ def run_chat(args: argparse.Namespace) -> int:
     user_profile_text = _load_profile_text(root, USER_FILE, _default_user_text())
     if user_profile_text:
         messages.append({"role": "system", "content": f"USER profile:\n{user_profile_text}"})
-    snapshot = _memory_snapshot(root, args.project, config=config)
+    snapshot = _memory_snapshot(root, session_project, config=config)
     messages.append({"role": "system", "content": f"Current memory snapshot:\n{snapshot}"})
 
     if args.message:
@@ -1767,13 +1812,12 @@ def run_chat(args: argparse.Namespace) -> int:
     else:
         user_inputs = None
 
-    input_reader = _build_input_reader()
     tools = _tool_schemas()
     session_state: dict[str, Any] = {"write_approved": False}
     if args.message is None:
         _print_chat_welcome_hint(root)
-    if args.project:
-        register_project_memory(root, args.project)
+    if session_project:
+        register_project_memory(root, session_project)
 
     while True:
         if user_inputs is not None:
@@ -1806,7 +1850,7 @@ def run_chat(args: argparse.Namespace) -> int:
         mem_hits = search_memory(
             root,
             query=user_text,
-            project=args.project,
+            project=session_project,
             limit=5,
             daily_days=mem_search_days,
             include_project_index=True,
@@ -1818,7 +1862,7 @@ def run_chat(args: argparse.Namespace) -> int:
         session_state["bulk_write_approved"] = False
         session_state["install_approved_this_turn"] = False
         session_state["env_create_approved_this_turn"] = False
-        turn_meta: dict[str, Any] = {"tool_called": False, "tool_error": False}
+        turn_meta: dict[str, Any] = {"tool_called": False, "tool_error": False, "project_memory_written": False}
         if mem_hits:
             lines = ["Relevant memory hits:"]
             for row in mem_hits:
@@ -1870,7 +1914,7 @@ def run_chat(args: argparse.Namespace) -> int:
                         args=parsed_args,
                         workspace_root=root,
                         config=config,
-                        project=args.project,
+                        project=session_project,
                         interactive=(user_inputs is None and sys.stdin.isatty()),
                         sandbox_enabled=chat_cfg["sandbox_enabled"],
                         sandbox_mode=chat_cfg["sandbox_mode"],
@@ -1888,6 +1932,8 @@ def run_chat(args: argparse.Namespace) -> int:
                         session_state=session_state,
                         input_reader=input_reader,
                     )
+                    if str(fn) == "memory_write" and str(parsed_args.get("scope", "")).strip() == "project":
+                        turn_meta["project_memory_written"] = True
                     payload = {"ok": True, "result": result}
                 except SandboxUnavailableError as exc:
                     err = _format_sandbox_unavailable_error(exc)
@@ -1908,11 +1954,23 @@ def run_chat(args: argparse.Namespace) -> int:
                 )
 
         if assistant_text:
-            if user_inputs is None:
-                assistant_text = assistant_text.rstrip() + "\n\n是否生成或更新今天的报告？"
             _print_assistant(assistant_text)
         else:
             _print_assistant("(no content)")
+
+        if getattr(args, "auto_report_update", True):
+            try:
+                report_path = append_chat_turn_report(
+                    workspace_root=root,
+                    user_text=user_text,
+                    assistant_text=assistant_text,
+                    project=session_project,
+                    tool_called=bool(turn_meta.get("tool_called", False)),
+                    tool_error=bool(turn_meta.get("tool_error", False)),
+                )
+                _print_assistant(f"[report] 已更新: {report_path}")
+            except OSError as exc:
+                _print_assistant(f"[report:warn] 自动更新失败: {exc}")
 
         if args.auto_daily_memory and _should_write_daily_turn(user_text, assistant_text, turn_meta):
             daily_note = (
@@ -1921,12 +1979,29 @@ def run_chat(args: argparse.Namespace) -> int:
             )
             append_daily_memory(root, "chat_turn", daily_note)
 
+        if (
+            session_project
+            and getattr(args, "auto_project_memory", True)
+            and (not bool(turn_meta.get("project_memory_written", False)))
+            and _should_write_daily_turn(user_text, assistant_text, turn_meta)
+        ):
+            project_note = (
+                f"User: {_truncate_text(user_text, 500)}\n"
+                f"Assistant: {_truncate_text(assistant_text, 700)}"
+            )
+            _append_memory_entry(
+                root,
+                scope="project",
+                text=project_note,
+                project=session_project,
+            )
+
         if args.auto_longterm_memory and _should_write_longterm(user_text):
             _append_memory_entry(
                 root,
                 scope="longterm",
                 text=f"User preference/constraint: {user_text}",
-                project=args.project,
+                project=session_project,
             )
             _print_assistant("已将该偏好写入 MEMORY.md")
 

@@ -98,7 +98,12 @@ def promote_project_memory_to_skill(
     source_path = project_memory_file(workspace_root, project_name)
     source_text = read_text_if_exists(source_path)
     if not source_text.strip():
-        raise RuntimeError(f"Project memory is empty or missing: {source_path}")
+        raise RuntimeError(
+            f"Project memory is empty or missing: {source_path}\n"
+            f"Next step: `bioclaw remember add --workspace {workspace_root} --scope project "
+            f"--project {project_name} \"<your key lesson>\"`\n"
+            f"Then rerun: `bioclaw skill promote --workspace {workspace_root} --project {project_name}`"
+        )
 
     final_name = normalize_skill_name(skill_name or project_name)
     final_description = (

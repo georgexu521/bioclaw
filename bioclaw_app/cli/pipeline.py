@@ -6,9 +6,14 @@ from pathlib import Path
 from bioclaw_app.core.executor import run_command
 from bioclaw_app.core.metadata import detect_tool_versions, hash_file, save_run_metadata
 from bioclaw_app.core.policy import validate_exec_command
-from bioclaw_app.core.report import build_pipeline_report, write_pipeline_report
+from bioclaw_app.core.report import (
+    build_pipeline_report,
+    cleanup_legacy_daily_report_aliases,
+    daily_report_path,
+    write_pipeline_report,
+)
 from bioclaw_app.core.shell_guard import validate_command_workspace
-from bioclaw_app.core.time_utils import now_iso, today_date
+from bioclaw_app.core.time_utils import now_iso
 from bioclaw_app.core.workspace import load_config, resolve_inside, resolve_output_inside, workspace_from_value
 
 
@@ -86,18 +91,9 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def _auto_update_run_reports(workspace_root: Path, project: str | None) -> Path:
     content = build_pipeline_report(workspace_root, project=project, limit=50)
-    reports_dir = workspace_root / "reports"
-    main_path = reports_dir / f"今日工作报告_{today_date()}.md"
+    main_path = daily_report_path(workspace_root)
     write_pipeline_report(content, main_path)
-    # Keep student-facing reports simple: remove legacy auto-generated report names.
-    legacy_latest = reports_dir / "latest.md"
-    legacy_day = reports_dir / f"{today_date().replace('-', '')}.md"
-    for legacy in (legacy_latest, legacy_day):
-        try:
-            if legacy.exists():
-                legacy.unlink()
-        except OSError:
-            pass
+    cleanup_legacy_daily_report_aliases(workspace_root)
     return main_path
 
 

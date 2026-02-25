@@ -23,7 +23,12 @@ def find_workspace_root(start: Path) -> Path | None:
 def load_config(workspace_root: Path) -> dict[str, Any]:
     cfg_path = workspace_root / CONFIG_DIR / CONFIG_FILE
     if not cfg_path.exists():
-        raise RuntimeError(f"Missing config: {cfg_path}")
+        raise RuntimeError(
+            f"Missing config: {cfg_path}\n"
+            f"Next step: initialize workspace -> `bioclaw init --workspace {workspace_root}`\n"
+            "Then set default workspace if needed -> "
+            f"`bioclaw config workspace set {workspace_root}`"
+        )
     return json.loads(cfg_path.read_text(encoding="utf-8"))
 
 

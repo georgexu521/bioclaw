@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from bioclaw_app.core.workspace import resolve_inside, resolve_output_inside, workspace_from_value, write_config
+from bioclaw_app.core.workspace import load_config, resolve_inside, resolve_output_inside, workspace_from_value, write_config
 
 
 def test_resolve_inside_allows_path_within_workspace(workspace_root: Path) -> None:
@@ -28,3 +28,9 @@ def test_workspace_from_value_detects_config_mismatch(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="Workspace mismatch"):
         workspace_from_value(str(root))
 
+
+def test_load_config_missing_has_next_step_guidance(tmp_path: Path) -> None:
+    root = tmp_path / "missing-workspace"
+    root.mkdir()
+    with pytest.raises(RuntimeError, match="Next step: initialize workspace"):
+        load_config(root)

@@ -49,4 +49,16 @@ def register_chat_parser(subparsers: argparse._SubParsersAction) -> None:
         default=True,
         help="Auto store durable user preferences into MEMORY.md by heuristic",
     )
+    chatp.add_argument(
+        "--auto-project-memory",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Auto append meaningful turns into memory/projects/<project>.md when --project is set",
+    )
+    chatp.add_argument(
+        "--auto-report-update",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Auto append each chat turn into reports/今日工作报告_YYYY-MM-DD.md",
+    )
     chatp.set_defaults(func=run_chat)
