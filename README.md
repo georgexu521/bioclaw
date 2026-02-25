@@ -1,24 +1,33 @@
 # BioClaw（学生快速开始）
 
-打开终端后，只做这三步：
+## 1) 安装
 
 ```bash
 cd <你的项目目录>/bioclaw-cli
 ./install.sh
-bioclaw
 ```
 
-如果 `bioclaw` 提示找不到命令，执行：
+如果提示 `bioclaw: command not found`，先执行：
 
 ```bash
 source ~/.zshrc
+```
+
+## 2) 首次配置（手动确认）
+
+```bash
+bioclaw config setup
+```
+
+安装脚本只负责安装和 PATH，不会写入默认 `workspace/model/api` 用户配置。
+
+## 3) 启动
+
+```bash
 bioclaw
 ```
 
-首次使用时，直接运行 `bioclaw` 会自动进入一键 `config setup` 引导。
-安装脚本会默认在项目目录创建并设置 `workspace/` 作为默认工作区。
-
-如果你看到的 `bioclaw config` 菜单还是旧版（例如只有 `Set model`，没有 `Set provider + model`），在项目根目录重新安装一次本地版本：
+如果你看到的 `bioclaw config` 菜单还是旧版（例如只有 `Set model`，没有 `Set provider + model`），请在项目根目录重新安装本地版本：
 
 ```bash
 cd <your-path>/bioclaw-cli

@@ -17,7 +17,7 @@ python3 --version
 进入项目目录后执行：
 
 ```bash
-cd <你的项目目录>/bioclaw
+cd <你的项目目录>/bioclaw-cli
 ./install.sh
 ```
 
@@ -26,6 +26,7 @@ cd <你的项目目录>/bioclaw
 1. 优先尝试 `pipx` 安装（推荐）
 2. 若失败，自动回退到独立运行时安装
 3. 自动处理 `~/.local/bin` 的 PATH 配置
+4. 不会写入默认 `workspace/model/api` 用户配置
 
 ## 3. 立即生效
 
@@ -47,8 +48,10 @@ bioclaw
 进入配置中心：
 
 ```bash
-bioclaw config
+bioclaw config setup
 ```
+
+说明：安装阶段不会自动写入默认 workspace/model/api 配置，需在这里手动确认。
 
 建议至少完成：
 
@@ -96,7 +99,7 @@ bioclaw init --workspace /path/to/your/workspace
 再运行：
 
 ```bash
-bioclaw config
+bioclaw config setup
 bioclaw
 ```
 
@@ -104,3 +107,16 @@ bioclaw
 
 那是系统管理员权限提示。输入你电脑登录密码即可。  
 若不想现在装 Docker，可选择 host 策略继续使用。
+
+### Q4：我之前机器上已有旧配置，想“干净重配”
+
+可以先清空关键用户配置，再重新 `setup`：
+
+```bash
+bioclaw config workspace clear
+bioclaw config unset model
+bioclaw config unset api_base
+bioclaw config unset api_key
+bioclaw config unset api_key_env
+bioclaw config setup
+```

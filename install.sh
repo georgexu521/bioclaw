@@ -59,24 +59,6 @@ ensure_local_bin_hint() {
   esac
 }
 
-bootstrap_default_workspace() {
-  local ws_path="${PROJECT_ROOT}/workspace"
-  local bioclaw_cmd="${LOCAL_BIN}/bioclaw"
-  if [[ ! -x "${bioclaw_cmd}" ]]; then
-    bioclaw_cmd="bioclaw"
-  fi
-
-  log ""
-  log "初始化默认 workspace: ${ws_path}"
-  if "${bioclaw_cmd}" config workspace set "${ws_path}" --init-if-missing >/dev/null 2>&1; then
-    log "默认 workspace 已设置完成。"
-  else
-    log "提示：自动设置默认 workspace 失败。"
-    log "你可以稍后手动执行："
-    log "  bioclaw config workspace set \"${ws_path}\" --init-if-missing"
-  fi
-}
-
 install_with_pipx() {
   if ! command -v pipx >/dev/null 2>&1; then
     log "未检测到 pipx，尝试安装到当前用户目录..."
@@ -102,7 +84,10 @@ install_with_pipx() {
   log "  bioclaw"
   log "首次运行会自动进入一键 setup（若尚未配置）。"
   ensure_local_bin_hint
-  bootstrap_default_workspace
+  log ""
+  log "安装阶段不会写入默认 workspace / model / API 配置。"
+  log "请首次运行后按向导手动完成："
+  log "  bioclaw config setup"
 }
 
 install_with_runtime_wrapper() {
@@ -124,7 +109,10 @@ EOF
   log "  bioclaw"
   log "首次运行会自动进入一键 setup（若尚未配置）。"
   ensure_local_bin_hint
-  bootstrap_default_workspace
+  log ""
+  log "安装阶段不会写入默认 workspace / model / API 配置。"
+  log "请首次运行后按向导手动完成："
+  log "  bioclaw config setup"
 }
 
 main() {

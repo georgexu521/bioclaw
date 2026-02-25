@@ -29,13 +29,14 @@ pytest -q
 ```bash
 ./install.sh
 bioclaw --help
-bioclaw config
+bioclaw config setup --no-prompt --workspace <workspace> --init-if-missing --model gpt-4.1 --api-base https://api.openai.com/v1 --api-key-env OPENAI_API_KEY
 ```
 
 要求：
 
 1. `bioclaw` 可直接调用
-2. `config` 交互可进入
+2. 安装阶段不会自动写入默认 workspace/model/api 配置
+3. `config setup` 可正常完成初始化
 
 ## 4. 工作区边界回归
 
