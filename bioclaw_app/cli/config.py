@@ -334,11 +334,13 @@ def _prompt_provider_choice(default_provider: str) -> str:
         default_provider = "openai"
     default_index = provider_ids.index(default_provider) + 1
 
-    print("Choose provider:")
+    print("Choose provider / 选择供应商:")
     for idx, provider_id in enumerate(provider_ids, start=1):
         info = PROVIDER_CATALOG[provider_id]
-        marker = " (default)" if provider_id == default_provider else ""
-        print(f"{idx}) {info['label']} [{provider_id}]{marker}")
+        marker = "  <= default" if provider_id == default_provider else ""
+        api_base = str(info.get("api_base") or "")
+        print(f"{idx}) {info['label']} [{provider_id}]")
+        print(f"   api_base: {api_base}{marker}")
 
     while True:
         raw = input(f"Select provider [1-{len(provider_ids)}, Enter={default_index}]: ").strip().lower()
@@ -351,7 +353,7 @@ def _prompt_provider_choice(default_provider: str) -> str:
         mapped = PROVIDER_ALIASES.get(raw, raw)
         if mapped in PROVIDER_CATALOG:
             return mapped
-        print(f"Invalid selection `{raw}`. Please input a number from 1 to {len(provider_ids)}.")
+        print(f"Invalid selection `{raw}`. Please input 1-{len(provider_ids)}.")
 
 
 def _docker_is_available() -> bool:
@@ -390,10 +392,12 @@ def _try_install_docker_noninteractive() -> tuple[bool, str]:
 
 def _prompt_model_choice(default_model: str, provider: str | None = None) -> str:
     choices: list[str] = []
+    provider_label = "selected provider"
     if provider:
         normalized = PROVIDER_ALIASES.get(provider.strip().lower(), provider.strip().lower())
         info = PROVIDER_CATALOG.get(normalized)
         if info:
+            provider_label = str(info.get("label") or normalized)
             models_value = info.get("models")
             if isinstance(models_value, list):
                 choices = [str(item) for item in models_value]
@@ -407,9 +411,9 @@ def _prompt_model_choice(default_model: str, provider: str | None = None) -> str
         choices.append(default_model)
     default_index = choices.index(default_model) + 1
 
-    print("Choose default model:")
+    print(f"Choose model for {provider_label}:")
     for idx, model in enumerate(choices, start=1):
-        marker = " (default)" if model == default_model else ""
+        marker = "  <= default" if model == default_model else ""
         print(f"{idx}) {model}{marker}")
     print(f"{len(choices) + 1}) Custom input")
 
@@ -831,12 +835,16 @@ def cmd_config_hub(
             provider = _prompt_provider_choice(guessed_provider or "openai")
             default_model = existing_model or _default_model_for_provider(provider)
             model = _prompt_model_choice(default_model=default_model, provider=provider)
+            print(f"Selected provider: {provider}")
+            print(f"Selected model: {model}")
             config_set_func(argparse.Namespace(key="model", value=model))
             guessed_base = _default_api_base_for_provider(provider)
+            print(f"Suggested API base: {guessed_base}")
             keep_base = _prompt_bool(f"Also set API base to provider default ({guessed_base})?", default_yes=True)
             if keep_base:
                 config_set_func(argparse.Namespace(key="api_base", value=guessed_base))
             env_default = _default_api_key_env_for_provider(provider)
+            print(f"Suggested API key env: {env_default}")
             keep_env = _prompt_bool(f"Also set API key env to {env_default}?", default_yes=True)
             if keep_env:
                 config_set_func(argparse.Namespace(key="api_key_env", value=env_default))

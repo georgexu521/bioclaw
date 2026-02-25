@@ -92,6 +92,13 @@ def test_prompt_provider_choice_by_number(monkeypatch) -> None:
     assert provider == "deepseek"
 
 
+def test_prompt_provider_choice_by_alias(monkeypatch) -> None:
+    responses = iter(["anthropic"])
+    monkeypatch.setattr("builtins.input", lambda _: next(responses))
+    provider = cli_main._prompt_provider_choice("openai")
+    assert provider == "claude"
+
+
 def test_infer_provider_and_default_base() -> None:
     assert cli_main._infer_provider_from_model("deepseek-chat") == "deepseek"
     assert cli_main._default_api_base_for_provider("deepseek") == "https://api.deepseek.com/v1"
@@ -116,6 +123,13 @@ def test_infer_provider_and_default_base() -> None:
 def test_valid_url_checker() -> None:
     assert cli_main._is_valid_http_url("https://api.openai.com/v1")
     assert not cli_main._is_valid_http_url("n")
+
+
+def test_prompt_model_choice_enter_keeps_default(monkeypatch) -> None:
+    responses = iter([""])
+    monkeypatch.setattr("builtins.input", lambda _: next(responses))
+    model = cli_main._prompt_model_choice("MiniMax-M2.5", provider="minimax")
+    assert model == "MiniMax-M2.5"
 
 
 def test_config_setup_non_interactive_provider_autofill(monkeypatch, tmp_path: Path) -> None:
