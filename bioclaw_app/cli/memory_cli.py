@@ -4,7 +4,13 @@ import json
 
 from bioclaw_app.core.audit import append_audit
 from bioclaw_app.core.constants import AUDIT_FILE, CONFIG_DIR, RUNS_DIR
-from bioclaw_app.core.memory import daily_memory_file, long_term_file, project_memory_file, search_memory
+from bioclaw_app.core.memory import (
+    daily_memory_file,
+    long_term_file,
+    project_memory_file,
+    rebuild_daily_memory_index,
+    search_memory,
+)
 from bioclaw_app.core.time_utils import now_iso, today_date
 from bioclaw_app.core.workspace import ensure_dir, workspace_from_value
 
@@ -117,6 +123,16 @@ def cmd_remember_get(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_remember_reindex(args: argparse.Namespace) -> int:
+    root = workspace_from_value(args.workspace)
+    result = rebuild_daily_memory_index(root, max_days=args.max_days)
+    print(
+        f"Reindexed daily memory: files={result['total_files']} updated={result['updated']} "
+        f"path={result['index_path']}"
+    )
+    return 0
+
+
 def register_memory_parsers(subparsers: argparse._SubParsersAction) -> None:
     logp = subparsers.add_parser("logs", help="Show audit logs")
     logp.add_argument("--workspace", help="Workspace root path")
@@ -151,3 +167,8 @@ def register_memory_parsers(subparsers: argparse._SubParsersAction) -> None:
     getp.add_argument("--project", help="Project name for project scope")
     getp.add_argument("--date", help="Date for daily scope (YYYY-MM-DD)")
     getp.set_defaults(func=cmd_remember_get)
+
+    ridxp = remsub.add_parser("reindex", help="Rebuild archive index for daily memory")
+    ridxp.add_argument("--workspace", help="Workspace root path")
+    ridxp.add_argument("--max-days", type=int, default=365, help="Maximum daily files to index")
+    ridxp.set_defaults(func=cmd_remember_reindex)

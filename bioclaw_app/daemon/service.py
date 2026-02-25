@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from bioclaw_app.core.executor import run_command_capture
+from bioclaw_app.core.policy import validate_exec_command
+from bioclaw_app.core.shell_guard import validate_command_workspace
 from bioclaw_app.core.time_utils import now_iso
 from bioclaw_app.core.workspace import ensure_dir, load_config
 
@@ -123,8 +125,8 @@ class JobQueueDaemon:
             self.max_concurrency = int(raw_concurrency)
         except (TypeError, ValueError):
             self.max_concurrency = 1
-        if self.max_concurrency < 0:
-            self.max_concurrency = 0
+        if self.max_concurrency < 1:
+            self.max_concurrency = 1
         self._load_state()
 
     def _enqueue(self, job_id: str) -> None:
@@ -264,6 +266,8 @@ class JobQueueDaemon:
         action: str = "daemon:exec",
         priority: int = 100,
     ) -> Job:
+        validate_exec_command(command, self.config)
+        validate_command_workspace(command, self.workspace_root)
         job = Job(
             job_id=str(uuid.uuid4()),
             command=command,

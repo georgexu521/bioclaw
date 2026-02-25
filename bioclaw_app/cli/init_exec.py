@@ -9,6 +9,7 @@ from bioclaw_app.core.constants import CONFIG_DIR, DAILY_DIR, IDENTITY_FILE, LON
 from bioclaw_app.core.executor import run_command
 from bioclaw_app.core.memory import append_daily_memory
 from bioclaw_app.core.policy import DEFAULT_DENIED_PATTERNS, validate_exec_command
+from bioclaw_app.core.shell_guard import validate_command_workspace
 from bioclaw_app.core.time_utils import now_iso
 from bioclaw_app.core.workspace import ensure_dir, load_config, workspace_from_value, write_config
 from bioclaw_app.pipelines.builtin import default_pipelines
@@ -78,6 +79,15 @@ def cmd_init(args: argparse.Namespace) -> int:
             "startup_include_project": True,
             "startup_include_project_index": True,
             "search_daily_days": 2,
+            "search_archive_enabled": True,
+            "search_archive_limit": 3,
+        },
+        "heartbeat": {
+            "enabled": False,
+            "interval_sec": 1800,
+            "min_free_gb": 10,
+            "max_queue_warn": 20,
+            "warn_on_failed_jobs": True,
         },
         "execution_policy": {
             "enforce_safe_exec": True,
@@ -164,6 +174,7 @@ def cmd_exec(args: argparse.Namespace) -> int:
     root = workspace_from_value(args.workspace)
     cfg = load_config(root)
     validate_exec_command(args.command, cfg)
+    validate_command_workspace(args.command, root)
     timeout = args.timeout_sec or cfg["resource_limits"]["timeout_sec"]
     cpu = args.cpu_seconds or cfg["resource_limits"]["cpu_seconds"]
     mem = args.memory_mb or cfg["resource_limits"]["memory_mb"]

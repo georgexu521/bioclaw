@@ -31,6 +31,8 @@ def validate_command_workspace(command: str, workspace_root: Path) -> None:
         raise WorkspaceCommandError("Command rejected: parent-directory traversal (`..`) is not allowed.")
     if "~/" in command:
         raise WorkspaceCommandError("Command rejected: home-directory paths (`~/`) are not allowed.")
+    if "$(" in command or "`" in command:
+        raise WorkspaceCommandError("Command rejected: command substitution is not allowed.")
 
     try:
         tokens = shlex.split(command, posix=True)
@@ -56,6 +58,12 @@ def validate_command_workspace(command: str, workspace_root: Path) -> None:
             raise WorkspaceCommandError("Command rejected: path token escapes workspace.")
         if "/../" in path_token or path_token.startswith("../") or path_token.endswith("/.."):
             raise WorkspaceCommandError("Command rejected: parent-directory traversal is not allowed.")
+        if path_token.startswith("$") and not re.match(r"^\$[0-9]+", path_token):
+            raise WorkspaceCommandError("Command rejected: variable-based paths are not allowed.")
+        if path_token.startswith("${"):
+            raise WorkspaceCommandError("Command rejected: variable-based paths are not allowed.")
+        if "$" in path_token and "/" in path_token:
+            raise WorkspaceCommandError("Command rejected: variable-expanded paths are not allowed.")
         if path_token.startswith("~"):
             raise WorkspaceCommandError("Command rejected: home-directory expansion is not allowed.")
         if path_token.startswith("/"):

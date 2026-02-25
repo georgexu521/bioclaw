@@ -7,6 +7,7 @@ from bioclaw_app.core.chat_agent import (
     _chat_config,
     _cleanup_install_artifacts,
     _execute_tool,
+    _sandbox_failure_reason,
     _needs_autocontinue,
 )
 from bioclaw_app.core.constants import CHAT_POLICY_FILE, CONFIG_DIR
@@ -321,3 +322,77 @@ def test_needs_autocontinue_detects_dangling_intent() -> None:
     assert _needs_autocontinue("让我检查一下本地环境：")
     assert _needs_autocontinue("Let me check this for you")
     assert not _needs_autocontinue("安装完成，结果如下。")
+
+
+def test_sandbox_failure_reason_detects_missing_command() -> None:
+    reason = _sandbox_failure_reason(
+        command="rg README.md",
+        result={"status": "failed", "exit_code": 127, "stdout": "", "stderr": "bash: rg: command not found"},
+        network_mode="bridge",
+    )
+    assert reason == "missing_command"
+
+
+def test_sandbox_failure_reason_detects_network_restricted() -> None:
+    reason = _sandbox_failure_reason(
+        command="pip install pandas",
+        result={"status": "failed", "exit_code": 1, "stdout": "", "stderr": "Could not resolve host"},
+        network_mode="none",
+    )
+    assert reason == "network_restricted"
+
+
+def test_run_terminal_sandbox_failure_falls_back_to_host(monkeypatch, workspace_root: Path) -> None:
+    config = {
+        "resource_limits": {"timeout_sec": 5, "cpu_seconds": 2, "memory_mb": 256},
+        "memory": {"search_default_limit": 5},
+        "execution_policy": {"enforce_safe_exec": True, "denied_patterns": []},
+    }
+
+    def fake_run_in_docker(**kwargs):
+        return {
+            "exit_code": 127,
+            "status": "failed",
+            "duration_sec": 0.01,
+            "stdout": "",
+            "stderr": "bash: rg: command not found",
+            "container_id": "abc",
+            "file_changes": {},
+        }
+
+    def fake_run_host(**kwargs):
+        return {
+            "exit_code": 0,
+            "status": "success",
+            "duration_sec": 0.01,
+            "memory_hits": [],
+            "stdout": "ok\n",
+            "stderr": "",
+        }
+
+    monkeypatch.setattr("bioclaw_app.core.chat_agent.run_command_in_docker", fake_run_in_docker)
+    monkeypatch.setattr("bioclaw_app.core.chat_agent.run_command_capture", fake_run_host)
+
+    result = _execute_tool(
+        name="run_terminal",
+        args={"command": "rg README.md"},
+        workspace_root=workspace_root,
+        config=config,
+        project=None,
+        interactive=False,
+        sandbox_enabled=True,
+        sandbox_mode="all",
+        allow_host_exec=True,
+        sandbox_image="python:3.11-slim",
+        sandbox_network="bridge",
+        allowed_read_commands=["rg"],
+        allowed_write_commands=[],
+        require_write_approval=True,
+        confirm_high_risk=False,
+        session_state={"write_approved": False},
+        input_reader=lambda _: "n",
+    )
+
+    assert result["status"] == "success"
+    assert result["sandbox_fallback"] == "host"
+    assert result["sandbox_failure_reason"] == "missing_command"

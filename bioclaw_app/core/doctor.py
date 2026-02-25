@@ -61,6 +61,20 @@ def default_workspace_config(workspace_root: Path) -> dict[str, Any]:
         "memory": {
             "auto_daily_append": True,
             "search_default_limit": 5,
+            "startup_daily_days": 2,
+            "startup_max_chars_per_file": 1400,
+            "startup_include_project": True,
+            "startup_include_project_index": True,
+            "search_daily_days": 2,
+            "search_archive_enabled": True,
+            "search_archive_limit": 3,
+        },
+        "heartbeat": {
+            "enabled": False,
+            "interval_sec": 1800,
+            "min_free_gb": 10,
+            "max_queue_warn": 20,
+            "warn_on_failed_jobs": True,
         },
         "execution_policy": {
             "enforce_safe_exec": True,
@@ -78,11 +92,11 @@ def default_workspace_config(workspace_root: Path) -> dict[str, Any]:
             "enforce_workspace_boundary": True,
             "auto_daily_memory": True,
             "auto_longterm_memory": True,
-            "sandbox_enabled": True,
+            "sandbox_enabled": False,
             "sandbox_mode": "all",
             "sandbox_image": "python:3.11-slim",
-            "sandbox_network": "none",
-            "allow_host_exec": False,
+            "sandbox_network": "bridge",
+            "allow_host_exec": True,
             "confirm_high_risk": True,
         },
         "pipelines": default_pipelines(),
@@ -242,6 +256,65 @@ def run_workspace_doctor(workspace_root: Path, config: dict[str, Any], min_free_
         checks.append(
             DoctorCheck(name="resource_concurrency", status="PASS", detail=f"max_concurrency={max_concurrency}")
         )
+
+    chat_cfg = config.get("chat", {})
+    if isinstance(chat_cfg, dict):
+        sandbox_enabled = bool(chat_cfg.get("sandbox_enabled", False))
+        sandbox_network = str(chat_cfg.get("sandbox_network", "bridge"))
+        sandbox_image = str(chat_cfg.get("sandbox_image", ""))
+        if sandbox_enabled and sandbox_network == "none":
+            checks.append(
+                DoctorCheck(
+                    name="chat_sandbox_network",
+                    status="WARN",
+                    detail="sandbox_network=none; sandbox commands cannot access internet/API.",
+                )
+            )
+        else:
+            checks.append(
+                DoctorCheck(
+                    name="chat_sandbox_network",
+                    status="PASS",
+                    detail=f"sandbox_network={sandbox_network}",
+                )
+            )
+        if sandbox_enabled and sandbox_image.endswith("-slim"):
+            checks.append(
+                DoctorCheck(
+                    name="chat_sandbox_image",
+                    status="WARN",
+                    detail=f"sandbox_image={sandbox_image} may lack common CLI tools; consider a custom image.",
+                )
+            )
+        else:
+            checks.append(
+                DoctorCheck(
+                    name="chat_sandbox_image",
+                    status="PASS",
+                    detail=f"sandbox_image={sandbox_image or '(unset)'}",
+                )
+            )
+
+    hb_cfg = config.get("heartbeat", {})
+    if not isinstance(hb_cfg, dict):
+        checks.append(
+            DoctorCheck(name="heartbeat_config", status="WARN", detail="heartbeat config missing or invalid object")
+        )
+    else:
+        enabled = bool(hb_cfg.get("enabled", False))
+        interval = int(hb_cfg.get("interval_sec", 0) or 0)
+        if interval <= 0:
+            checks.append(
+                DoctorCheck(name="heartbeat_config", status="WARN", detail=f"invalid interval_sec={interval}")
+            )
+        else:
+            checks.append(
+                DoctorCheck(
+                    name="heartbeat_config",
+                    status="PASS",
+                    detail=f"enabled={enabled} interval_sec={interval}",
+                )
+            )
 
     return checks
 
@@ -411,6 +484,16 @@ def repair_workspace(workspace_root: Path, config: dict[str, Any] | None) -> tup
         cfg["pipelines"] = default_pipelines()
         changed = True
         actions.append("repair_pipelines")
+
+    if "memory" not in cfg or not isinstance(cfg.get("memory"), dict):
+        cfg["memory"] = default_workspace_config(workspace_root)["memory"]
+        changed = True
+        actions.append("repair_memory_config")
+
+    if "heartbeat" not in cfg or not isinstance(cfg.get("heartbeat"), dict):
+        cfg["heartbeat"] = default_workspace_config(workspace_root)["heartbeat"]
+        changed = True
+        actions.append("repair_heartbeat_config")
 
     if changed:
         cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")

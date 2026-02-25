@@ -1,10 +1,13 @@
 import argparse
+import shlex
 import sys
 from pathlib import Path
 
 from bioclaw_app.core.executor import run_command
 from bioclaw_app.core.metadata import detect_tool_versions, hash_file, save_run_metadata
+from bioclaw_app.core.policy import validate_exec_command
 from bioclaw_app.core.report import build_pipeline_report, write_pipeline_report
+from bioclaw_app.core.shell_guard import validate_command_workspace
 from bioclaw_app.core.time_utils import now_iso, today_date
 from bioclaw_app.core.workspace import load_config, resolve_inside, resolve_output_inside, workspace_from_value
 
@@ -26,11 +29,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     for k, v in list(params.items()):
         checked = resolve_output_inside(root, v) if k.startswith("output_") else resolve_inside(root, v)
         params[k] = str(checked)
+    shell_params = {k: shlex.quote(v) for k, v in params.items()}
 
     try:
-        command = tpl.format(**params)
+        command = tpl.format(**shell_params)
     except KeyError as exc:
         raise RuntimeError(f"Missing required pipeline parameter: {exc}") from exc
+    validate_exec_command(command, cfg)
+    validate_command_workspace(command, root)
 
     timeout = args.timeout_sec or cfg["resource_limits"]["timeout_sec"]
     cpu = args.cpu_seconds or cfg["resource_limits"]["cpu_seconds"]

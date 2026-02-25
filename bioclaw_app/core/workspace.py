@@ -59,7 +59,7 @@ def resolve_output_inside(workspace_root: Path, path_arg: str) -> Path:
 
 def workspace_from_value(workspace_value: str | None) -> Path:
     if workspace_value:
-        root = Path(workspace_value).resolve()
+        root = Path(workspace_value).expanduser().resolve()
     else:
         env_ws = os.getenv("BIOCLAW_WORKSPACE")
         if env_ws:

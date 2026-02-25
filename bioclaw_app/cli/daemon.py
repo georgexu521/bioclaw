@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from bioclaw_app.core.policy import validate_exec_command
+from bioclaw_app.core.shell_guard import validate_command_workspace
 from bioclaw_app.core.time_utils import now_iso
 from bioclaw_app.core.workspace import load_config, workspace_from_value
 from bioclaw_app.daemon.protocol import send_request
@@ -44,6 +45,7 @@ def cmd_daemon_submit(args: argparse.Namespace) -> int:
     root = workspace_from_value(args.workspace)
     cfg = load_config(root)
     validate_exec_command(args.command, cfg)
+    validate_command_workspace(args.command, root)
     payload = {
         "action": "submit",
         "command": args.command,

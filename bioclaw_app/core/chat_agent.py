@@ -28,6 +28,7 @@ from .audit import append_audit
 from .chat_policy import load_chat_policy_file, validate_chat_policy
 from .constants import CHAT_POLICY_FILE, CONFIG_DIR, IDENTITY_FILE, SOUL_FILE, USER_FILE
 from .executor import run_command_capture
+from .heartbeat import run_heartbeat_if_due
 from .report import build_pipeline_report, write_pipeline_report
 from .memory import (
     append_daily_memory,
@@ -1014,6 +1015,35 @@ def _build_host_env_for_command(workspace_root: Path, command: str, user_text: s
     return env
 
 
+def _sandbox_failure_reason(command: str, result: dict[str, Any], network_mode: str) -> str | None:
+    status = str(result.get("status", ""))
+    if status == "success" or status == "timeout":
+        return None
+
+    text = f"{result.get('stdout', '')}\n{result.get('stderr', '')}".lower()
+    try:
+        exit_code = int(result.get("exit_code", 0))
+    except (TypeError, ValueError):
+        exit_code = 0
+
+    if exit_code in {126, 127} or "command not found" in text or "executable file not found" in text:
+        return "missing_command"
+
+    network_markers = [
+        "could not resolve host",
+        "temporary failure in name resolution",
+        "name or service not known",
+        "network is unreachable",
+        "failed to connect",
+        "connection timed out",
+    ]
+    if network_mode == "none" and _is_install_command(command):
+        return "network_restricted"
+    if any(marker in text for marker in network_markers):
+        return "network_unavailable"
+    return None
+
+
 def _cleanup_install_artifacts(workspace_root: Path, user_text: str) -> list[str]:
     if not _user_intent_install_only(user_text):
         return []
@@ -1249,6 +1279,30 @@ def _execute_tool(
         cpu_seconds = int(limits.get("cpu_seconds") or 0) or None
         memory_mb = int(limits.get("memory_mb") or 0) or None
 
+        def _run_host_guarded() -> dict[str, Any]:
+            host_result = run_command_capture(
+                workspace_root=workspace_root,
+                command=command,
+                timeout_sec=timeout_sec,
+                cpu_seconds=cpu_seconds,
+                memory_mb=memory_mb,
+                project=project,
+                action="chat:exec",
+                memory_limit=int(config.get("memory", {}).get("search_default_limit", 5)),
+                on_stdout_chunk=_emit_stdout,
+                on_stderr_chunk=_emit_stderr,
+                env_overrides=_build_host_env_for_command(
+                    workspace_root=workspace_root,
+                    command=command,
+                    user_text=str(session_state.get("current_user_text", "")),
+                ),
+                skip_audit=True,
+                skip_daily_memory=True,
+            )
+            host_result.setdefault("container_id", "")
+            host_result.setdefault("file_changes", {})
+            return host_result
+
         indicator_stop, indicator_thread = _start_running_indicator()
         try:
             if sandbox_enabled:
@@ -1265,57 +1319,29 @@ def _execute_tool(
                         on_stdout_chunk=_emit_stdout,
                         on_stderr_chunk=_emit_stderr,
                     )
+                    fallback_reason = _sandbox_failure_reason(command, result, sandbox_network)
+                    if fallback_reason and allow_host_exec:
+                        _print_assistant(
+                            f"[tool:warn] Sandbox command failed ({fallback_reason}); fallback to host guarded execution."
+                        )
+                        if fallback_reason == "network_restricted":
+                            _print_assistant(
+                                "[tool:hint] Current sandbox network is `none`; use `bridge` if you need downloads/API access."
+                            )
+                        result = _run_host_guarded()
+                        result["sandbox_fallback"] = "host"
+                        result["sandbox_failure_reason"] = fallback_reason
                 except SandboxUnavailableError as exc:
                     if not allow_host_exec:
                         raise
                     _print_assistant("[tool:warn] Docker unavailable, fallback to host execution.")
                     _print_assistant(f"[tool:warn] {_format_sandbox_unavailable_error(exc)}")
-                    result = run_command_capture(
-                        workspace_root=workspace_root,
-                        command=command,
-                        timeout_sec=timeout_sec,
-                        cpu_seconds=cpu_seconds,
-                        memory_mb=memory_mb,
-                        project=project,
-                        action="chat:exec",
-                        memory_limit=int(config.get("memory", {}).get("search_default_limit", 5)),
-                        on_stdout_chunk=_emit_stdout,
-                        on_stderr_chunk=_emit_stderr,
-                        env_overrides=_build_host_env_for_command(
-                            workspace_root=workspace_root,
-                            command=command,
-                            user_text=str(session_state.get("current_user_text", "")),
-                        ),
-                        skip_audit=True,
-                        skip_daily_memory=True,
-                    )
-                    result.setdefault("container_id", "")
-                    result.setdefault("file_changes", {})
+                    result = _run_host_guarded()
                     result["sandbox_fallback"] = "host"
             else:
                 if not allow_host_exec:
                     raise RuntimeError("Host execution is disabled. Enable sandbox or pass --allow-host-exec explicitly.")
-                result = run_command_capture(
-                    workspace_root=workspace_root,
-                    command=command,
-                    timeout_sec=timeout_sec,
-                    cpu_seconds=cpu_seconds,
-                    memory_mb=memory_mb,
-                    project=project,
-                    action="chat:exec",
-                    memory_limit=int(config.get("memory", {}).get("search_default_limit", 5)),
-                    on_stdout_chunk=_emit_stdout,
-                    on_stderr_chunk=_emit_stderr,
-                    env_overrides=_build_host_env_for_command(
-                        workspace_root=workspace_root,
-                        command=command,
-                        user_text=str(session_state.get("current_user_text", "")),
-                    ),
-                    skip_audit=True,
-                    skip_daily_memory=True,
-                )
-                result.setdefault("container_id", "")
-                result.setdefault("file_changes", {})
+                result = _run_host_guarded()
         finally:
             indicator_stop.set()
             indicator_thread.join(timeout=0.2)
@@ -1696,6 +1722,22 @@ def run_chat(args: argparse.Namespace) -> int:
     _print_chat_banner(root=root, model=model, chat_cfg=chat_cfg, runtime_text=_runtime_mode_text(chat_cfg))
     _print_conda_scope_hint(root, chat_cfg["default_conda_env"])
 
+    def _maybe_run_heartbeat(force: bool = False) -> None:
+        row = run_heartbeat_if_due(root, config, force=force)
+        if not row:
+            return
+        if str(row.get("status")) == "ok":
+            return
+        _print_assistant(f"[heartbeat] warn_count={row.get('warn_count')}")
+        for item in row.get("checks", []):
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("status")) != "WARN":
+                continue
+            _print_assistant(f"[heartbeat] {item.get('name')}: {item.get('detail')}")
+
+    _maybe_run_heartbeat(force=False)
+
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
@@ -1759,6 +1801,8 @@ def run_chat(args: argparse.Namespace) -> int:
 
         mem_cfg = config.get("memory", {}) if isinstance(config, dict) else {}
         mem_search_days = int(mem_cfg.get("search_daily_days", 2) or 2)
+        mem_archive_enabled = bool(mem_cfg.get("search_archive_enabled", True))
+        mem_archive_limit = int(mem_cfg.get("search_archive_limit", 3) or 3)
         mem_hits = search_memory(
             root,
             query=user_text,
@@ -1766,6 +1810,8 @@ def run_chat(args: argparse.Namespace) -> int:
             limit=5,
             daily_days=mem_search_days,
             include_project_index=True,
+            search_archive=mem_archive_enabled,
+            archive_limit=mem_archive_limit,
         )
         session_state["current_user_text"] = user_text
         session_state["write_paths_this_turn"] = set()
@@ -1780,6 +1826,7 @@ def run_chat(args: argparse.Namespace) -> int:
             messages.append({"role": "system", "content": "\n".join(lines)})
 
         messages.append({"role": "user", "content": user_text})
+        _maybe_run_heartbeat(force=False)
 
         assistant_text = ""
         auto_continue_count = 0

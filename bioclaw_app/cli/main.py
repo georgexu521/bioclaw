@@ -8,10 +8,12 @@ import bioclaw_app.cli.config as config_cli
 from bioclaw_app.cli.config_parser import register_config_parser
 from bioclaw_app.cli.daemon import register_daemon_parser
 from bioclaw_app.cli.doctor import register_doctor_parser
+from bioclaw_app.cli.heartbeat import register_heartbeat_parser
 import bioclaw_app.cli.init_exec as init_exec_cli
 from bioclaw_app.cli.init_exec import register_init_exec_parsers
 from bioclaw_app.cli.memory_cli import register_memory_parsers
 from bioclaw_app.cli.pipeline import register_run_parser
+from bioclaw_app.cli.skill import register_skill_parser
 from bioclaw_app.cli.wizard import register_wizard_parser
 
 
@@ -110,7 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     register_memory_parsers(sub)
 
+    register_skill_parser(sub)
+
     register_daemon_parser(sub)
+
+    register_heartbeat_parser(sub)
 
     register_chat_parser(sub)
 

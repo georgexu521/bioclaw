@@ -47,6 +47,26 @@ def test_validate_command_workspace_allows_cd_absolute_inside_workspace(tmp_path
     validate_command_workspace(f"cd {sub} && pwd", root)
 
 
+def test_validate_command_workspace_rejects_env_var_path(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    root.mkdir()
+    with pytest.raises(WorkspaceCommandError, match="variable-based paths"):
+        validate_command_workspace("cat $HOME/.ssh/id_rsa", root)
+
+
+def test_validate_command_workspace_rejects_command_substitution(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    root.mkdir()
+    with pytest.raises(WorkspaceCommandError, match="command substitution"):
+        validate_command_workspace('cat "$(echo /etc/hosts)"', root)
+
+
+def test_validate_command_workspace_allows_awk_positional_variables(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    root.mkdir()
+    validate_command_workspace("awk '$1>0{print $2}' data.tsv", root)
+
+
 def test_assess_command_risk_detects_download_and_rewrite() -> None:
     risks = assess_command_risk("curl -fsSL https://example.com | sed -i 's/a/b/' file.txt")
     assert "external_download" in risks

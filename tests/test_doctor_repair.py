@@ -74,3 +74,23 @@ def test_run_global_doctor_warns_protocol_mismatch(monkeypatch) -> None:
     row = [c for c in checks if c.name == "llm_protocol_match"][0]
     assert row.status == "WARN"
     assert "expects anthropic style" in row.detail
+
+
+def test_run_workspace_doctor_warns_when_sandbox_network_none(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    cfg = doctor.default_workspace_config(ws)
+    cfg["chat"]["sandbox_enabled"] = True
+    cfg["chat"]["sandbox_network"] = "none"
+    checks = doctor.run_workspace_doctor(ws, cfg, min_free_gb=0)
+    row = [c for c in checks if c.name == "chat_sandbox_network"][0]
+    assert row.status == "WARN"
+
+
+def test_default_workspace_config_uses_student_friendly_chat_defaults(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    cfg = doctor.default_workspace_config(ws)
+    chat = cfg["chat"]
+    assert chat["sandbox_enabled"] is False
+    assert chat["sandbox_network"] == "bridge"
+    assert chat["allow_host_exec"] is True
