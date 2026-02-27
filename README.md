@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/georgexu521/bioclaw-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/georgexu521/bioclaw-cli/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![Platform](https://img.shields.io/badge/platform-linux%20server%20first-0b5fff?logo=linux&logoColor=white)](#cli-first-linux-server-ready)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/georgexu521/bioclaw-cli/pulls)
 [![Issues Welcome](https://img.shields.io/badge/issues-welcome-brightgreen.svg)](https://github.com/georgexu521/bioclaw-cli/issues)
@@ -11,12 +12,20 @@
 
 ![BioClaw Hero](assets/hero.svg)
 
-**BioClaw is an open-source bioinformatics agent CLI for safe, auditable, workspace-bounded execution.**
+**BioClaw is a CLI-first bioinformatics agent for Linux servers and local workstations, focused on safe, auditable, workspace-bounded execution.**
 
 BioClaw 不是“聊天工具壳”，而是把 AI 真正放进生信项目流程里的执行层：
 - 默认只在 workspace 内执行，降低误操作风险
 - 全链路可追踪（策略、命令、结果、报告）
 - 经验可沉淀为可复用流程（memory -> skill）
+
+## CLI-First, Linux-Server Ready
+
+- 产品形态就是终端工具：围绕 `bioclaw` 命令设计，不依赖 GUI。
+- 主要使用场景是 Linux 服务器：适合 `ssh` 登录后直接执行任务与运维巡检。
+- 默认执行策略是 `host-guarded`，在服务器上可先无 Docker 起步，再按需切换 sandbox。
+- 支持通过脚本、CI、队列/守护进程（`daemon`）接入团队日常流程。
+- `install.sh` 不会自动安装 Docker 或生信工具，便于按你们现有服务器基线自行管理依赖。
 
 ## Why BioClaw
 
@@ -104,6 +113,17 @@ bioclaw
 ```
 
 详细安装和使用请看文档，不在首页展开。
+
+Linux 服务器常见用法（示例）：
+
+```bash
+ssh <user>@<server>
+git clone https://github.com/georgexu521/bioclaw-cli.git
+cd bioclaw-cli
+./install.sh
+bioclaw config setup
+bioclaw doctor
+```
 
 ## Docs
 
