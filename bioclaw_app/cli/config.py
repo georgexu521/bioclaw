@@ -80,7 +80,7 @@ PROVIDER_CATALOG: dict[str, dict[str, object]] = {
     "kimi": {
         "label": "Kimi (Moonshot)",
         "default_model": "kimi-k2.5",
-        "api_base": "https://api.moonshot.ai/v1",
+        "api_base": "https://api.moonshot.cn/v1",
         "api_key_env": "MOONSHOT_API_KEY",
         "models": ["kimi-k2.5", "kimi-k2", "moonshot-v1-8k", "moonshot-v1-32k"],
     },
@@ -92,6 +92,11 @@ PROVIDER_ALIASES: dict[str, str] = {
     "google": "gemini",
     "chatglm": "zhipu",
     "bigmodel": "zhipu",
+}
+
+KIMI_API_BASES: dict[str, str] = {
+    "cn": "https://api.moonshot.cn/v1",
+    "global": "https://api.moonshot.ai/v1",
 }
 
 
@@ -328,6 +333,27 @@ def _default_api_key_env_for_provider(provider: str) -> str:
     return str(info.get("api_key_env") or "OPENAI_API_KEY")
 
 
+def _normalize_kimi_region(value: str | None) -> str:
+    raw = str(value or "").strip().lower()
+    if raw in {"", "cn", "china"}:
+        return "cn"
+    if raw in {"global", "intl", "international", "ai"}:
+        return "global"
+    raise RuntimeError(f"Invalid kimi region `{value}`. Use `cn` or `global`.")
+
+
+def _infer_kimi_region_from_api_base(api_base: str | None) -> str:
+    base = str(api_base or "").strip().lower()
+    if "moonshot.ai" in base:
+        return "global"
+    return "cn"
+
+
+def _kimi_api_base_for_region(region: str) -> str:
+    normalized = _normalize_kimi_region(region)
+    return KIMI_API_BASES[normalized]
+
+
 def _prompt_provider_choice(default_provider: str) -> str:
     provider_ids = list(PROVIDER_CATALOG.keys())
     if default_provider not in provider_ids:
@@ -354,6 +380,28 @@ def _prompt_provider_choice(default_provider: str) -> str:
         if mapped in PROVIDER_CATALOG:
             return mapped
         print(f"Invalid selection `{raw}`. Please input 1-{len(provider_ids)}.")
+
+
+def _prompt_kimi_region(default_region: str) -> str:
+    options = ["cn", "global"]
+    if default_region not in options:
+        default_region = "cn"
+    default_index = options.index(default_region) + 1
+    print("Kimi endpoint region / Kimi 区域端点:")
+    print("1) cn      https://api.moonshot.cn/v1")
+    print("2) global  https://api.moonshot.ai/v1")
+    while True:
+        raw = input(f"Select region [1-2, Enter={default_index}]: ").strip().lower()
+        if raw == "":
+            return default_region
+        if raw == "1":
+            return "cn"
+        if raw == "2":
+            return "global"
+        try:
+            return _normalize_kimi_region(raw)
+        except RuntimeError:
+            print("Invalid selection. Please input 1/2 or cn/global.")
 
 
 def _docker_is_available() -> bool:
@@ -504,6 +552,17 @@ def cmd_config_setup(args: argparse.Namespace, init_func: Callable[[argparse.Nam
         print("Note: OpenClaw docs often show MiniMax via Anthropic protocol endpoints.")
         print("BioClaw supports both OpenAI and Anthropic protocol styles based on provider/api_base routing.")
     inferred_base = _default_api_base_for_provider(provider)
+    if provider == "kimi":
+        kimi_region_arg = getattr(args, "kimi_region", None)
+        if kimi_region_arg:
+            kimi_region = _normalize_kimi_region(kimi_region_arg)
+            inferred_base = _kimi_api_base_for_region(kimi_region)
+        elif interactive:
+            existing_base = cfg.get("api_base")
+            default_region = _infer_kimi_region_from_api_base(existing_base)
+            kimi_region = _prompt_kimi_region(default_region)
+            inferred_base = _kimi_api_base_for_region(kimi_region)
+
     if not api_base and interactive:
         existing = cfg.get("api_base")
         default_api = existing if _is_valid_http_url(existing) else inferred_base
@@ -812,6 +871,7 @@ def cmd_config_hub(
                 workspace=None,
                 init_if_missing=False,
                 provider=None,
+                kimi_region=None,
                 model=None,
                 api_base=None,
                 api_key=None,

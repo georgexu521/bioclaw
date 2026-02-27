@@ -73,6 +73,10 @@ def _default_model_for_provider(provider: str) -> str:
     return config_cli._default_model_for_provider(provider)
 
 
+def _prompt_kimi_region(default_region: str) -> str:
+    return config_cli._prompt_kimi_region(default_region)
+
+
 def _prompt_provider_choice(default_provider: str) -> str:
     return config_cli._prompt_provider_choice(default_provider)
 

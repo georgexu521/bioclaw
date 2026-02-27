@@ -1,0 +1,71 @@
+<svg width="1200" height="520" viewBox="0 0 1200 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="520" rx="18" fill="#F7FAFD"/>
+
+  <text x="42" y="46" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#183247">BioClaw Architecture (High Level)</text>
+
+  <g transform="translate(36,84)">
+    <rect width="268" height="112" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#17324A">User Interface</text>
+    <text x="18" y="68" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">CLI / Wizard / Chat</text>
+    <text x="18" y="92" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Config &amp; Setup Hub</text>
+  </g>
+
+  <g transform="translate(338,84)">
+    <rect width="268" height="112" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#17324A">Policy Layer</text>
+    <text x="18" y="68" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Workspace boundary checks</text>
+    <text x="18" y="92" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Risk/approval guardrails</text>
+  </g>
+
+  <g transform="translate(640,84)">
+    <rect width="268" height="112" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#17324A">Execution Layer</text>
+    <text x="18" y="68" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Host-guarded (default)</text>
+    <text x="18" y="92" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Docker sandbox (optional)</text>
+  </g>
+
+  <g transform="translate(942,84)">
+    <rect width="222" height="112" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#17324A">LLM Gateway</text>
+    <text x="18" y="68" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">OpenAI / Gemini</text>
+    <text x="18" y="92" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">Claude / DeepSeek ...</text>
+  </g>
+
+  <g transform="translate(36,244)">
+    <rect width="356" height="216" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#17324A">Runtime Data</text>
+    <text x="18" y="74" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">.bioclaw/audit/*.jsonl</text>
+    <text x="18" y="100" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">.bioclaw/runs/*.json</text>
+    <text x="18" y="126" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">reports/*.md</text>
+    <text x="18" y="152" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">daemon/jobs.json</text>
+    <text x="18" y="184" font-family="Arial, sans-serif" font-size="15" fill="#64809D">Traceable artifacts for review and replay</text>
+  </g>
+
+  <g transform="translate(426,244)">
+    <rect width="356" height="216" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#17324A">Memory &amp; Skills</text>
+    <text x="18" y="74" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">MEMORY.md (long-term)</text>
+    <text x="18" y="100" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">memory/daily/*.md</text>
+    <text x="18" y="126" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">memory/projects/*.md</text>
+    <text x="18" y="152" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">skills/*/SKILL.md</text>
+    <text x="18" y="184" font-family="Arial, sans-serif" font-size="15" fill="#64809D">Project experience promoted into reusable SOPs</text>
+  </g>
+
+  <g transform="translate(816,244)">
+    <rect width="348" height="216" rx="12" fill="#FFFFFF" stroke="#D3DFEA"/>
+    <text x="18" y="38" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#17324A">Operations</text>
+    <text x="18" y="74" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">doctor / heartbeat checks</text>
+    <text x="18" y="100" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">daemon queue management</text>
+    <text x="18" y="126" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">wizard reports</text>
+    <text x="18" y="152" font-family="Arial, sans-serif" font-size="16" fill="#3E5F7E">incident-friendly visibility</text>
+    <text x="18" y="184" font-family="Arial, sans-serif" font-size="15" fill="#64809D">Built for teaching labs and research teams</text>
+  </g>
+
+  <path d="M304 140H338" stroke="#6D8BAB" stroke-width="2"/>
+  <path d="M606 140H640" stroke="#6D8BAB" stroke-width="2"/>
+  <path d="M908 140H942" stroke="#6D8BAB" stroke-width="2"/>
+
+  <path d="M774 174L816 244" stroke="#6D8BAB" stroke-width="2"/>
+  <path d="M568 196V244" stroke="#6D8BAB" stroke-width="2"/>
+  <path d="M244 196V244" stroke="#6D8BAB" stroke-width="2"/>
+</svg>

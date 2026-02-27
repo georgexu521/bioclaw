@@ -22,6 +22,7 @@ bioclaw config
 4. `api_key`
 
 环境建议：默认复用 `bioinfo`，不要为每个项目新建环境；若 `bioinfo` 尚未创建，系统会自动回退到 `base`。只有遇到版本冲突或需要严格复现时再建新环境。
+执行模式建议：默认是 host-guarded（`sandbox_enabled=false`）；只有在 Docker 已安装且可用时，再切到 `hybrid` 或 `docker`。
 
 ## 2. 聊天里怎么提任务（稳定模板）
 

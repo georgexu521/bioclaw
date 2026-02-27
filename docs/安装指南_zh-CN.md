@@ -27,6 +27,7 @@ cd <你的项目目录>/bioclaw-cli
 2. 若失败，自动回退到独立运行时安装
 3. 自动处理 `~/.local/bin` 的 PATH 配置
 4. 不会写入默认 `workspace/model/api` 用户配置
+5. 不会自动安装 Docker、也不会自动安装 `fastqc/bwa/bcftools` 等系统/生信工具
 
 ## 3. 立即生效
 
@@ -62,14 +63,18 @@ bioclaw config setup
 
 ## 5. Docker 相关（可选）
 
+默认策略是 host-guarded（`sandbox_enabled=false`），即不依赖 Docker 也可用。
+
 如果你要启用 Docker 沙箱，可在 `bioclaw config` 中：
 
-- 选 `1) Setup wizard` 按提示检测/安装 Docker
+- 选 `1) Setup wizard` 按提示检测 Docker，并在你确认后尝试执行安装命令
 - 或选 `7) Docker mode switch` 切换 `hybrid/docker/host`
 
 推荐学生使用：
 
 - `hybrid`（Docker可用时用Docker，不可用自动回退host）
+
+服务器场景建议：由管理员预先安装并启动 Docker；不要依赖交互式向导在生产机自动安装。
 
 ## 6. 常见问题
 

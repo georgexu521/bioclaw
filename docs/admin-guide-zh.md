@@ -15,6 +15,7 @@
 1. 使用非 root 账号运行 `bioclaw`
 2. 工作区外不授予写权限
 3. 工作区目录可读写，便于审计和恢复
+4. 若计划使用 Docker sandbox，请由管理员预先安装并启动 Docker（`install.sh` 不会自动安装 Docker）
 
 ## 2. 新项目初始化（标准流程）
 

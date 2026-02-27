@@ -1,0 +1,33 @@
+<svg width="1200" height="360" viewBox="0 0 1200 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="360" rx="18" fill="#F4F8FC"/>
+
+  <g transform="translate(40,48)">
+    <rect width="352" height="264" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/>
+    <text x="24" y="42" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#19324A">Teaching Labs</text>
+    <text x="24" y="80" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">Standardize student workflows with</text>
+    <text x="24" y="108" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">safe defaults and visible execution.</text>
+    <text x="24" y="158" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- Workspace boundary by default</text>
+    <text x="24" y="184" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- Guided qc/align/variant flows</text>
+    <text x="24" y="210" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- Repeatable command patterns</text>
+  </g>
+
+  <g transform="translate(424,48)">
+    <rect width="352" height="264" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/>
+    <text x="24" y="42" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#19324A">Research Teams</text>
+    <text x="24" y="80" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">Capture project knowledge and turn</text>
+    <text x="24" y="108" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">it into reusable team skills.</text>
+    <text x="24" y="158" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- memory daily/project layering</text>
+    <text x="24" y="184" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- promote to skills/SKILL.md</text>
+    <text x="24" y="210" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- faster onboarding for newcomers</text>
+  </g>
+
+  <g transform="translate(808,48)">
+    <rect width="352" height="264" rx="14" fill="#FFFFFF" stroke="#D8E2EE"/>
+    <text x="24" y="42" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#19324A">Ops &amp; Platform</text>
+    <text x="24" y="80" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">Operate many workspaces with</text>
+    <text x="24" y="108" font-family="Arial, sans-serif" font-size="18" fill="#3A556F">queueing, health checks, and audits.</text>
+    <text x="24" y="158" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- daemon jobs and retries</text>
+    <text x="24" y="184" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- doctor and heartbeat checks</text>
+    <text x="24" y="210" font-family="Arial, sans-serif" font-size="16" fill="#486A89">- auditable runtime records</text>
+  </g>
+</svg>

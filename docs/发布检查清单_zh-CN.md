@@ -6,12 +6,16 @@
 
 ```bash
 pytest -q
+ruff check .
+mypy
 ```
 
 要求：
 
 1. 测试全通过
-2. 无明显本地临时改动（`git status` 可解释）
+2. 静态检查通过（`ruff` / `mypy`）
+3. 存在 `LICENSE` 文件并与开源协议一致
+4. 无明显本地临时改动（`git status` 可解释）
 
 ## 2. 文档一致性
 
@@ -44,6 +48,17 @@ bioclaw config setup --no-prompt --workspace <workspace> --init-if-missing --mod
 
 1. workspace 内写入命令：应成功
 2. workspace 外绝对路径命令：应被拒绝
+
+可先执行：
+
+```bash
+bioclaw doctor --workspace <workspace> --repair
+```
+
+要求：
+
+1. 不应出现 `workspace_root_match` 失败
+2. heartbeat 配置应为有效正整数间隔（`interval_sec > 0`）
 
 ## 5. Conda 路径策略
 

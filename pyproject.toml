@@ -4,14 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bioclaw"
-version = "0.1.0"
+version = "0.1.1"
 description = "Bioinformatics workspace-constrained agent CLI"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{name = "bioclaw contributors"}]
+license = {file = "LICENSE"}
 dependencies = [
   "prompt_toolkit>=3.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/georgexu521/bioclaw-cli"
+Repository = "https://github.com/georgexu521/bioclaw-cli"
+Issues = "https://github.com/georgexu521/bioclaw-cli/issues"
 
 [project.optional-dependencies]
 dev = [

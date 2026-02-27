@@ -42,6 +42,11 @@ def register_config_parser(
     confsetup.add_argument("--workspace", help="Workspace path (AI full-control folder)")
     confsetup.add_argument("--init-if-missing", action="store_true", help="Initialize workspace automatically if missing")
     confsetup.add_argument("--provider", help="LLM provider name (openai/gemini/claude/deepseek/minimax/zhipu/kimi)")
+    confsetup.add_argument(
+        "--kimi-region",
+        choices=["cn", "global"],
+        help="Kimi endpoint region: cn (moonshot.cn) or global (moonshot.ai)",
+    )
     confsetup.add_argument("--model", help="Default model")
     confsetup.add_argument("--api-base", help="Default API base URL")
     confsetup.add_argument("--api-key", help="Default API key")

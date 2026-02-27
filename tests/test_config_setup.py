@@ -15,6 +15,7 @@ def test_config_setup_non_interactive_init_and_policy(monkeypatch, tmp_path: Pat
         workspace=str(ws),
         init_if_missing=True,
         provider=None,
+        kimi_region=None,
         model="gpt-4.1-mini",
         api_base="https://api.openai.com/v1",
         api_key="sk-test",
@@ -52,6 +53,7 @@ def test_config_setup_requires_workspace_in_non_interactive(monkeypatch, tmp_pat
         workspace=None,
         init_if_missing=False,
         provider=None,
+        kimi_region=None,
         model=None,
         api_base=None,
         api_key=None,
@@ -99,6 +101,13 @@ def test_prompt_provider_choice_by_alias(monkeypatch) -> None:
     assert provider == "claude"
 
 
+def test_prompt_kimi_region_by_number(monkeypatch) -> None:
+    responses = iter(["2"])
+    monkeypatch.setattr("builtins.input", lambda _: next(responses))
+    region = cli_main._prompt_kimi_region("cn")
+    assert region == "global"
+
+
 def test_infer_provider_and_default_base() -> None:
     assert cli_main._infer_provider_from_model("deepseek-chat") == "deepseek"
     assert cli_main._default_api_base_for_provider("deepseek") == "https://api.deepseek.com/v1"
@@ -115,7 +124,7 @@ def test_infer_provider_and_default_base() -> None:
     assert cli_main._infer_provider_from_model("glm-4.7") == "zhipu"
     assert cli_main._default_api_base_for_provider("zhipu") == "https://api.z.ai/api/paas/v4"
     assert cli_main._infer_provider_from_model("kimi-k2.5") == "kimi"
-    assert cli_main._default_api_base_for_provider("kimi") == "https://api.moonshot.ai/v1"
+    assert cli_main._default_api_base_for_provider("kimi") == "https://api.moonshot.cn/v1"
     assert cli_main._infer_provider_from_model("gpt-4.1-mini") == "openai"
     assert cli_main._default_api_base_for_provider("openai") == "https://api.openai.com/v1"
 
@@ -141,6 +150,7 @@ def test_config_setup_non_interactive_provider_autofill(monkeypatch, tmp_path: P
         workspace=str(ws),
         init_if_missing=True,
         provider="deepseek",
+        kimi_region=None,
         model=None,
         api_base=None,
         api_key="sk-deepseek-test",
@@ -160,3 +170,33 @@ def test_config_setup_non_interactive_provider_autofill(monkeypatch, tmp_path: P
     assert cfg["api_base"] == "https://api.deepseek.com/v1"
     assert cfg["api_key_env"] == "DEEPSEEK_API_KEY"
     assert cfg["api_key"] is None
+
+
+def test_config_setup_non_interactive_kimi_region_global(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(user_config, "USER_CONFIG_DIR", tmp_path / "homecfg")
+    monkeypatch.setattr(user_config, "USER_CONFIG_FILE", (tmp_path / "homecfg" / "settings.json"))
+
+    ws = tmp_path / "demo_ws3"
+    args = argparse.Namespace(
+        workspace=str(ws),
+        init_if_missing=True,
+        provider="kimi",
+        kimi_region="global",
+        model=None,
+        api_base=None,
+        api_key=None,
+        save_api_key=False,
+        api_key_env=None,
+        sandbox=None,
+        confirm_high_risk=None,
+        require_write_approval=None,
+        no_prompt=True,
+    )
+
+    rc = cli_main.cmd_config_setup(args)
+    assert rc == 0
+
+    cfg = user_config.load_user_config()
+    assert cfg["model"] == "kimi-k2.5"
+    assert cfg["api_base"] == "https://api.moonshot.ai/v1"
+    assert cfg["api_key_env"] == "MOONSHOT_API_KEY"
